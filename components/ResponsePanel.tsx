@@ -22,8 +22,6 @@ const ResponsePanel: React.FC<ResponsePanelProps> = ({
   isLoading,
   size,
 }) => {
-  console.log(`${200 - size}px`);
-
   const [activeTab, setActiveTab] = useState<"body" | "headers" | "cookies">(
     "body",
   );
@@ -70,7 +68,7 @@ const ResponsePanel: React.FC<ResponsePanelProps> = ({
 
   if (isLoading) {
     return (
-      <div className="w-full h-full flex items-center justify-center bg-gray-50">
+      <div className="w-full h-full flex items-center justify-center">
         <div className="text-center">
           <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
           <p className="text-gray-600">Sending request...</p>
@@ -81,7 +79,7 @@ const ResponsePanel: React.FC<ResponsePanelProps> = ({
 
   if (!response) {
     return (
-      <div className="w-full h-full flex items-center justify-center bg-gray-50">
+      <div className="w-full h-full flex items-center justify-center">
         <div className="text-center">
           <div className="w-16 h-16 bg-gray-200 rounded-full flex items-center justify-center mx-auto mb-4">
             <Eye className="text-gray-400" size={24} />

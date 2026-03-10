@@ -1,7 +1,23 @@
 import React from "react";
-import { Zap, Settings, User, HelpCircle } from "lucide-react";
+import { Zap, Settings, User, HelpCircle, LogIn } from "lucide-react";
+import { Button } from "./ui/button";
+import { SignInButton, UserButton, useUser } from "@clerk/nextjs";
+import { useMutation } from "convex/react";
+import { api } from "@/convex/_generated/api";
 
 const Header: React.FC = () => {
+  const { isSignedIn } = useUser();
+
+  const createUserMutation = useMutation(api.users.createUserIfNotExists);
+
+  React.useEffect(() => {
+    if (isSignedIn) {
+      createUserMutation().catch((err) =>
+        console.error("Failed to create/get Convex user:", err),
+      );
+    }
+  }, [isSignedIn, createUserMutation]);
+
   return (
     <div className="bg-white border-b border-gray-200 px-6 py-1">
       <div className="flex items-center justify-between">
@@ -22,8 +38,24 @@ const Header: React.FC = () => {
             <Settings size={20} />
           </button>
           <button className="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors">
-            <User size={20} />
+           
           </button> */}
+          {!isSignedIn ? (
+            <SignInButton mode="modal">
+              <Button className="bg-blue-600 text-white hover:bg-blue-700">
+                Login
+              </Button>
+            </SignInButton>
+          ) : (
+            <UserButton />
+          )}
+          {/* <Button className="flex items-center justify-center space-x-1 bg-blue-600 text-white px-2 rounded-lg hover:bg-blue-700 transition-colors">
+            <LogIn />
+            <span>Login</span>
+          </Button>
+          <Button className="flex items-center rounded-full bg-green-600 border-white justify-center space-x-1 text-white px-2 hover:bg-green-700 transition-colors">
+            <User size={20} />
+          </Button> */}
         </div>
       </div>
     </div>

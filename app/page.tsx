@@ -1,7 +1,6 @@
 "use client";
 
-import Image from "next/image";
-import { useState } from "react";
+import React, { useState } from "react";
 import Sidebar from "../components/Sidebar";
 import RequestPanel from "../components/RequestPanel";
 import ResponsePanel from "../components/ResponsePanel";
@@ -11,16 +10,13 @@ import {
   ResizablePanel,
   ResizablePanelGroup,
 } from "@/components/ui/resizable";
-
-interface Request {
-  id: string;
-  name: string;
-  method: string;
-  url: string;
-  headers: Record<string, string>;
-  body: string;
-  timestamp: Date;
-}
+import { useMutation, useQuery } from "convex/react";
+import { api } from "@/convex/_generated/api";
+import { useLocalState } from "@/hooks/useLocalState";
+import FolderPanel from "@/components/FolderPanel";
+import { Request } from "@/types";
+import LoadingSkeleton from "@/components/LoadingSkeleton";
+import { useUser } from "@clerk/nextjs";
 
 interface Response {
   status: number;
@@ -32,34 +28,39 @@ interface Response {
 }
 
 export default function Home() {
-  const [activeRequest, setActiveRequest] = useState<Request | null>(null);
+  const { isSignedIn } = useUser();
   const [response, setResponse] = useState<Response | null>(null);
+
+  // const latestRequests = useQuery(api.collections.getLatestRequests);
   const [isLoading, setIsLoading] = useState(false);
-  const [sizes, setSizes] = useState([50, 50]);
-  const [requests, setRequests] = useState<Request[]>([
-    {
-      id: "1",
-      name: "Get Users",
-      method: "GET",
-      url: "https://jsonplaceholder.typicode.com/users",
-      headers: {},
-      body: "",
-      timestamp: new Date(),
-    },
-    {
-      id: "2",
-      name: "Create User",
-      method: "POST",
-      url: "https://jsonplaceholder.typicode.com/users",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(
-        { name: "John Doe", email: "john@example.com" },
-        null,
-        2,
-      ),
-      timestamp: new Date(),
-    },
-  ]);
+
+  // Replace useState with useLocalState
+  const [activeRequest, setActiveRequest] = useLocalState<Request | null>(
+    "activeRequest",
+    null,
+  );
+
+  const [activeTab, setActiveTab] = useLocalState<string>("activeTab", "");
+
+  const [activeSize, setActiveSize] = useLocalState<any>("pageSize", []);
+
+  const convexRequests = useQuery(api.collections.getLatestRequests) || [];
+
+  // Local requests
+  const [localRequests, setLocalRequests] = useLocalState<Request[]>(
+    "localRequests",
+    [],
+  );
+
+  // Combine requests
+  const latestRequests = React.useMemo(() => {
+    const requests = isSignedIn
+      ? convexRequests
+      : [...convexRequests, ...localRequests];
+
+    // optional: sort by timestamp descending
+    return requests.sort((a, b) => b.timestamp - a.timestamp);
+  }, [isSignedIn, convexRequests, localRequests]);
 
   const handleSendRequest = async (request: Request) => {
     setIsLoading(true);
@@ -68,14 +69,49 @@ export default function Home() {
     try {
       const fetchOptions: RequestInit = {
         method: request.method,
-        headers: request.headers,
+        headers: { ...request.headers }, // copy to avoid mutating original
       };
 
-      if (request.method !== "GET" && request.body) {
+      // Add body if not GET
+      if (request.method.toUpperCase() !== "GET" && request.body) {
         fetchOptions.body = request.body;
       }
 
+      // Add authentication headers
+      if (request.auth) {
+        switch (request.auth.type) {
+          case "bearer":
+            fetchOptions.headers = {
+              ...fetchOptions.headers,
+              Authorization: `Bearer ${request.auth.token}`,
+            };
+            break;
+
+          case "basic":
+            const encoded = btoa(
+              `${request.auth.username}:${request.auth.password}`,
+            );
+            fetchOptions.headers = {
+              ...fetchOptions.headers,
+              Authorization: `Basic ${encoded}`,
+            };
+            break;
+
+          // case "oauth2":
+          //   // if you have OAuth 2 access token
+          //   fetchOptions.headers = {
+          //     ...fetchOptions.headers,
+          //     Authorization: `Bearer ${request.auth.accessToken}`,
+          //   };
+          //   break;
+
+          default:
+            break;
+        }
+      }
+
       const response = await fetch(request.url, fetchOptions);
+
       const data = await response.json();
       const endTime = Date.now();
 
@@ -95,9 +131,7 @@ export default function Home() {
 
       // Update request timestamp
       const updatedRequest = { ...request, timestamp: new Date() };
-      setRequests((prev) =>
-        prev.map((r) => (r.id === request.id ? updatedRequest : r)),
-      );
+
       setActiveRequest(updatedRequest);
     } catch (error) {
       setResponse({
@@ -117,24 +151,6 @@ export default function Home() {
 
   const handleUpdateRequest = (updatedRequest: Request) => {
     setActiveRequest(updatedRequest);
-    setRequests((prev) =>
-      prev.map((r) => (r.id === updatedRequest.id ? updatedRequest : r)),
-    );
-  };
-
-  const handleCreateRequest = () => {
-    const newRequest: Request = {
-      id: Date.now().toString(),
-      name: "New Request",
-      method: "GET",
-      url: "",
-      headers: {},
-      body: "",
-      timestamp: new Date(),
-    };
-    setRequests((prev) => [...prev, newRequest]);
-    setActiveRequest(newRequest);
-    setResponse(null);
   };
 
   return (
@@ -142,40 +158,52 @@ export default function Home() {
       <Header />
       <div className="flex-1 flex overflow-hidden">
         <Sidebar
-          requests={requests}
+          requests={latestRequests}
           activeRequest={activeRequest}
+          activeTab={activeTab}
           onSelectRequest={setActiveRequest}
-          onCreateRequest={handleCreateRequest}
+          setActiveTab={setActiveTab}
         />
         <ResizablePanelGroup
           direction="vertical"
           className="flex-1 flex"
-          onLayout={(sizes) => {
+          onLayout={(activeSize) => {
             // sizes is an array like [60, 40] — representing % height of each panel
-            console.log("Panel sizes:", sizes);
-            if (sizes) {
-              setSizes(sizes);
+            console.log("Panel sizes:", activeSize);
+            if (activeSize) {
+              setActiveSize(activeSize);
             }
           }}
         >
-          <ResizablePanel>
-            {" "}
-            <RequestPanel
-              request={activeRequest}
+          {latestRequests === undefined ? (
+            <LoadingSkeleton />
+          ) : activeRequest && activeRequest.type === "request" ? (
+            <>
+              <ResizablePanel>
+                {" "}
+                <RequestPanel
+                  request={activeRequest}
+                  onUpdateRequest={handleUpdateRequest}
+                  onSendRequest={handleSendRequest}
+                  isLoading={isLoading}
+                  sizes={activeSize}
+                />
+              </ResizablePanel>
+              <ResizableHandle />
+              <ResizablePanel className="overflow scroll">
+                <ResponsePanel
+                  response={response}
+                  isLoading={isLoading}
+                  size={activeSize[1]}
+                />
+              </ResizablePanel>
+            </>
+          ) : (
+            <FolderPanel
+              folder={activeRequest}
               onUpdateRequest={handleUpdateRequest}
-              onSendRequest={handleSendRequest}
-              isLoading={isLoading}
-              sizes={sizes}
             />
-          </ResizablePanel>
-          <ResizableHandle />
-          <ResizablePanel className="overflow scroll">
-            <ResponsePanel
-              response={response}
-              isLoading={isLoading}
-              size={sizes[1]}
-            />
-          </ResizablePanel>
+          )}
         </ResizablePanelGroup>
       </div>
     </div>

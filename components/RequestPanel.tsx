@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Send, Plus, Trash2, Eye, EyeOff } from "lucide-react";
+import { Send } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -11,16 +11,11 @@ import { Input } from "@/components/ui/input";
 import { Button } from "./ui/button";
 
 import Editor from "@monaco-editor/react";
-
-interface Request {
-  id: string;
-  name: string;
-  method: string;
-  url: string;
-  headers: Record<string, string>;
-  body: string;
-  timestamp: Date;
-}
+import { useMutation } from "convex/react";
+import { api } from "@/convex/_generated/api";
+import HeadersEditor from "./HeadersEditor";
+import AuthEditor from "./AuthEditor";
+import { Request } from "@/types";
 
 interface RequestPanelProps {
   request: Request | null;
@@ -38,9 +33,9 @@ const RequestPanel: React.FC<RequestPanelProps> = ({
   sizes,
 }) => {
   const [activeTab, setActiveTab] = useState<"headers" | "body" | "auth">(
-    "headers"
+    "headers",
   );
-  const [showAuthToken, setShowAuthToken] = useState(false);
+  const updateRequest = useMutation(api.collections.updateNode);
 
   if (!request) {
     return (
@@ -60,44 +55,39 @@ const RequestPanel: React.FC<RequestPanelProps> = ({
     );
   }
 
-  const handleMethodChange = (method: string) => {
+  const handleMethodChange = async (method: string) => {
     onUpdateRequest({ ...request, method });
+
+    await updateRequest({ id: request._id, method });
   };
 
-  const handleUrlChange = (url: string) => {
+  const handleUrlChange = async (url: string) => {
     onUpdateRequest({ ...request, url });
+
+    await updateRequest({ id: request._id, url });
   };
 
-  const handleNameChange = (name: string) => {
+  const handleAuthChange = async (auth: any) => {
+    onUpdateRequest({ ...request, auth });
+
+    await updateRequest({ id: request._id, auth });
+  };
+
+  const handleHeadersChange = async (headers: any) => {
+    onUpdateRequest({ ...request, headers });
+
+    await updateRequest({ id: request._id, headers });
+  };
+  const handleNameChange = async (name: string) => {
+    // Optimistically update local state
     onUpdateRequest({ ...request, name });
-  };
 
-  const handleHeaderChange = (key: string, value: string, oldKey?: string) => {
-    const newHeaders = { ...request.headers };
-    if (oldKey && oldKey !== key) {
-      delete newHeaders[oldKey];
-    }
-    if (key && value) {
-      newHeaders[key] = value;
-    } else if (key) {
-      delete newHeaders[key];
-    }
-    onUpdateRequest({ ...request, headers: newHeaders });
+    // Then update backend
+    await updateRequest({ id: request._id, name });
   };
 
   const handleBodyChange = (body: string) => {
     onUpdateRequest({ ...request, body });
-  };
-
-  const addHeader = () => {
-    const newHeaders = { ...request.headers, "": "" };
-    onUpdateRequest({ ...request, headers: newHeaders });
-  };
-
-  const removeHeader = (key: string) => {
-    const newHeaders = { ...request.headers };
-    delete newHeaders[key];
-    onUpdateRequest({ ...request, headers: newHeaders });
   };
 
   const methods = ["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"];
@@ -116,7 +106,7 @@ const RequestPanel: React.FC<RequestPanelProps> = ({
         </div>
         <div className="flex space-x-2">
           <Select
-            defaultValue={request.method || methods[0]}
+            value={request.method || methods[0]}
             onValueChange={(value: any) => handleMethodChange(value || "get")}
           >
             <SelectTrigger className="w-[180px]">
@@ -175,48 +165,13 @@ const RequestPanel: React.FC<RequestPanelProps> = ({
           </nav>
         </div>
 
-        <div className="flex-1 p-6 overflow-auto h-full">
+        <div className="flex-1 p-4 overflow-auto h-full">
           {activeTab === "headers" && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-medium text-gray-900">Headers</h3>
-                <button
-                  onClick={addHeader}
-                  className="flex items-center space-x-1 text-sm text-blue-600 hover:text-blue-700"
-                >
-                  <Plus size={14} />
-                  <span>Add Header</span>
-                </button>
-              </div>
-
-              <div className="space-y-2">
-                {Object.entries(request.headers).map(([key, value], index) => (
-                  <div key={index} className="flex items-center space-x-2">
-                    <input
-                      type="text"
-                      value={key}
-                      onChange={(e) =>
-                        handleHeaderChange(e.target.value, value, key)
-                      }
-                      placeholder="Header name"
-                      className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    />
-                    <input
-                      type="text"
-                      value={value}
-                      onChange={(e) => handleHeaderChange(key, e.target.value)}
-                      placeholder="Header value"
-                      className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    />
-                    <button
-                      onClick={() => removeHeader(key)}
-                      className="p-2 text-gray-400 hover:text-red-500 transition-colors"
-                    >
-                      <Trash2 size={16} />
-                    </button>
-                  </div>
-                ))}
-              </div>
+            <div className="p-4">
+              <HeadersEditor
+                headers={request.headers}
+                onChange={(headers) => handleHeadersChange(headers)}
+              />
             </div>
           )}
 
@@ -247,55 +202,11 @@ const RequestPanel: React.FC<RequestPanelProps> = ({
           )}
 
           {activeTab === "auth" && (
-            <div className="space-y-4">
-              <h3 className="text-sm font-medium text-gray-900">
-                Authentication
-              </h3>
-
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Authorization Type
-                  </label>
-                  <select className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
-                    <option value="">No Auth</option>
-                    <option value="bearer">Bearer Token</option>
-                    <option value="basic">Basic Auth</option>
-                    <option value="api-key">API Key</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Token
-                  </label>
-                  <div className="relative">
-                    <input
-                      type={showAuthToken ? "text" : "password"}
-                      placeholder="Enter your authentication token"
-                      className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowAuthToken(!showAuthToken)}
-                      className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600"
-                    >
-                      {showAuthToken ? <EyeOff size={16} /> : <Eye size={16} />}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                  <h4 className="text-sm font-medium text-blue-900 mb-2">
-                    Quick Setup
-                  </h4>
-                  <p className="text-sm text-blue-700">
-                    Add your authentication token to automatically include it in
-                    request headers. This will be added as "Authorization:
-                    Bearer [token]" header.
-                  </p>
-                </div>
-              </div>
+            <div className="p-6">
+              <AuthEditor
+                value={request.auth || { type: "none" }}
+                onChange={(auth) => handleAuthChange(auth)}
+              />
             </div>
           )}
         </div>
