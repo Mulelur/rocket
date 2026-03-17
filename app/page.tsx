@@ -17,6 +17,8 @@ import FolderPanel from "@/components/FolderPanel";
 import { Request } from "@/types";
 import LoadingSkeleton from "@/components/LoadingSkeleton";
 import { useUser } from "@clerk/nextjs";
+import { useOfflineStore } from "@/store/OfflineStore";
+import { useAppStatusStore } from "@/store/useStore";
 
 interface Response {
   status: number;
@@ -28,10 +30,8 @@ interface Response {
 }
 
 export default function Home() {
-  const { isSignedIn } = useUser();
   const [response, setResponse] = useState<Response | null>(null);
 
-  // const latestRequests = useQuery(api.collections.getLatestRequests);
   const [isLoading, setIsLoading] = useState(false);
 
   // Replace useState with useLocalState
@@ -47,20 +47,35 @@ export default function Home() {
   const convexRequests = useQuery(api.collections.getLatestRequests) || [];
 
   // Local requests
-  const [localRequests, setLocalRequests] = useLocalState<Request[]>(
-    "localRequests",
-    [],
-  );
+  const localRequests = useOfflineStore((s) => s.requests);
+  const isOnline = useAppStatusStore((s) => s.isOnline);
+
+  const offlineRequests = useOfflineStore((s) => s.requests);
+  const clearOffline = useOfflineStore((s) => s.clearRequests);
+  const createRequestOnline = useMutation(api.collections.createRequest);
+
+  React.useEffect(() => {
+    const sync = async () => {
+      if (!isOnline || offlineRequests.length === 0) return;
+
+      for (const req of offlineRequests) {
+        await createRequestOnline(req);
+      }
+
+      clearOffline();
+    };
+
+    sync();
+  }, [isOnline]);
 
   // Combine requests
   const latestRequests = React.useMemo(() => {
-    const requests = isSignedIn
+    const requests = isOnline
       ? convexRequests
       : [...convexRequests, ...localRequests];
 
-    // optional: sort by timestamp descending
-    return requests.sort((a, b) => b.timestamp - a.timestamp);
-  }, [isSignedIn, convexRequests, localRequests]);
+    return requests.sort((a: any, b: any) => b.timestamp - a.timestamp);
+  }, [isOnline, convexRequests, localRequests]);
 
   const handleSendRequest = async (request: Request) => {
     setIsLoading(true);
@@ -169,7 +184,6 @@ export default function Home() {
           className="flex-1 flex"
           onLayout={(activeSize) => {
             // sizes is an array like [60, 40] — representing % height of each panel
-            console.log("Panel sizes:", activeSize);
             if (activeSize) {
               setActiveSize(activeSize);
             }

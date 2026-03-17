@@ -154,8 +154,6 @@ export const getLatestRequests = query({
   handler: async (ctx) => {
     const userId = await getOrCreateUser(ctx);
 
-    console.log(userId, "Users");
-
     return await ctx.db
       .query("nodes")
       .withIndex("by_user", (q) => q.eq("userId", userId))

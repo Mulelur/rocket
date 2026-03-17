@@ -2,21 +2,34 @@ import React from "react";
 import { Zap, Settings, User, HelpCircle, LogIn } from "lucide-react";
 import { Button } from "./ui/button";
 import { SignInButton, UserButton, useUser } from "@clerk/nextjs";
+import {
+  Status,
+  StatusIndicator,
+  StatusLabel,
+} from "@/components/kibo-ui/status";
 import { useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
+import { useAppStatusStore } from "@/store/useStore";
 
 const Header: React.FC = () => {
   const { isSignedIn } = useUser();
 
   const createUserMutation = useMutation(api.users.createUserIfNotExists);
 
+  const setSignedIn = useAppStatusStore((s) => s.setSignedIn);
+
   React.useEffect(() => {
     if (isSignedIn) {
+      setSignedIn(true);
       createUserMutation().catch((err) =>
         console.error("Failed to create/get Convex user:", err),
       );
+    } else {
+      setSignedIn(false);
     }
   }, [isSignedIn, createUserMutation]);
+
+  const isOnline = useAppStatusStore((s) => s.isOnline);
 
   return (
     <div className="bg-white border-b border-gray-200 px-6 py-1">
@@ -25,8 +38,19 @@ const Header: React.FC = () => {
           <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center">
             <Zap className="text-white" size={18} />
           </div>
-          <div>
+          <div className="flex gap-2">
             <h1 className="text-xl font-bold text-gray-900">Rocket</h1>
+            {isOnline ? (
+              <Status status="online">
+                <StatusIndicator />
+                <StatusLabel />
+              </Status>
+            ) : (
+              <Status status="offline">
+                <StatusIndicator />
+                <StatusLabel />
+              </Status>
+            )}
           </div>
         </div>
 

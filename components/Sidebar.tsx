@@ -1,8 +1,17 @@
 import React from "react";
 import { Button } from "@/components/ui/button";
-import { SignInButton, UserButton, useUser } from "@clerk/nextjs";
+import { useUser } from "@clerk/nextjs";
 
-import { Plus, Folder, Clock, Star, Trash2, Globe, Send } from "lucide-react";
+import {
+  Plus,
+  Folder,
+  Clock,
+  Star,
+  Trash2,
+  Globe,
+  Send,
+  Lock,
+} from "lucide-react";
 import CollectionsTree from "./CollectionsTree";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useMutation } from "convex/react";
@@ -15,6 +24,8 @@ import {
 } from "@/components/ui/dialog";
 import { api } from "@/convex/_generated/api";
 import { getMethodColor } from "@/lib/utils";
+import { useAppStatusStore } from "@/store/useStore";
+import { useOfflineStore } from "@/store/OfflineStore";
 
 interface Request {
   _id: string;
@@ -48,6 +59,10 @@ const Sidebar: React.FC<SidebarProps> = ({
 
   const deleteNode = useMutation(api.collections.deleteNode);
 
+  const isOnline = useAppStatusStore((s) => s.isOnline);
+
+  const addOffline = useOfflineStore((s) => s.addRequest);
+
   const onCreateFolder = async () => {
     await createFolder({ name: "New Folder" });
     setOpen(false);
@@ -64,22 +79,14 @@ const Sidebar: React.FC<SidebarProps> = ({
       timestamp: Date.now(),
     };
 
-    if (isSignedIn) {
-      // User is logged in → save to Convex
-      await createRequest({ ...newRequest });
+    if (isOnline) {
+      await createRequest(newRequest);
     } else {
-      // User not logged in → save locally
-      const existingRequests: Request[] = JSON.parse(
-        localStorage.getItem("localRequests") || "[]",
-      );
-
-      localStorage.setItem(
-        "localRequests",
-        JSON.stringify([
-          ...existingRequests,
-          { ...newRequest, _id: crypto.randomUUID() },
-        ]),
-      );
+      addOffline({
+        ...newRequest,
+        id: crypto.randomUUID(),
+        type: "request",
+      });
     }
 
     setOpen(false);
@@ -96,7 +103,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   return (
     <div className="w-80 bg-white border-r border-gray-200 flex flex-col">
       <div className="px-4 py-2 border-b border-gray-100 flex items-center">
-        <h2 className="mr-auto">Workspace 1</h2>
+        <h2 className="mr-auto">Workspace</h2>
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
             <Button className="flex items-center justify-center space-x-2 bg-blue-600 text-white px-2 rounded-lg hover:bg-blue-700 transition-colors">
@@ -130,8 +137,9 @@ const Sidebar: React.FC<SidebarProps> = ({
 
               {/* Folder */}
               <button
+                disabled={!isOnline}
                 onClick={onCreateFolder}
-                className="flex items-center gap-3 p-3 border rounded-lg hover:bg-gray-50"
+                className={`flex items-center gap-3 p-3 border rounded-lg hover:bg-gray-50 ${!isOnline && "bg-gray-100"}`}
               >
                 <Folder className="text-blue-600" size={20} />
                 <div className="text-left">
@@ -144,11 +152,12 @@ const Sidebar: React.FC<SidebarProps> = ({
 
               {/* Environment */}
               <button
+                disabled
                 onClick={() => {
                   console.log("Create Environment");
                   setOpen(false);
                 }}
-                className="flex items-center gap-3 p-3 border rounded-lg hover:bg-gray-50"
+                className={`flex items-center gap-3 p-3 border rounded-lg hover:bg-gray-50 ${isOnline && "bg-gray-100"}`}
               >
                 <Globe className="text-purple-600" size={20} />
                 <div className="text-left">
@@ -178,7 +187,11 @@ const Sidebar: React.FC<SidebarProps> = ({
               <Clock size={14} /> Requests
             </TabsTrigger>
 
-            <TabsTrigger value="collections" className="flex gap-2">
+            <TabsTrigger
+              value="collections"
+              className="flex gap-2"
+              disabled={!isOnline}
+            >
               <Folder size={14} /> Collections
             </TabsTrigger>
           </TabsList>

@@ -16,6 +16,8 @@ import { api } from "@/convex/_generated/api";
 import HeadersEditor from "./HeadersEditor";
 import AuthEditor from "./AuthEditor";
 import { Request } from "@/types";
+import { useAppStatusStore } from "@/store/useStore";
+import { useOfflineStore } from "@/store/OfflineStore";
 
 interface RequestPanelProps {
   request: Request | null;
@@ -36,6 +38,9 @@ const RequestPanel: React.FC<RequestPanelProps> = ({
     "headers",
   );
   const updateRequest = useMutation(api.collections.updateNode);
+
+  const isOnline = useAppStatusStore((s) => s.isOnline);
+  const updateOffline = useOfflineStore((s) => s.updateRequest);
 
   if (!request) {
     return (
@@ -58,32 +63,64 @@ const RequestPanel: React.FC<RequestPanelProps> = ({
   const handleMethodChange = async (method: string) => {
     onUpdateRequest({ ...request, method });
 
-    await updateRequest({ id: request._id, method });
+    if (isOnline) {
+      await updateRequest({ id: request._id, method });
+    } else {
+      updateOffline(request._id, { method });
+    }
   };
 
   const handleUrlChange = async (url: string) => {
+    // onUpdateRequest({ ...request, url });
+
+    // await updateRequest({ id: request._id, url });
     onUpdateRequest({ ...request, url });
 
-    await updateRequest({ id: request._id, url });
+    if (isOnline) {
+      await updateRequest({ id: request._id, url });
+    } else {
+      updateOffline(request._id, { url });
+    }
   };
 
   const handleAuthChange = async (auth: any) => {
+    // onUpdateRequest({ ...request, auth });
+
+    // await updateRequest({ id: request._id, auth });
     onUpdateRequest({ ...request, auth });
 
-    await updateRequest({ id: request._id, auth });
+    if (isOnline) {
+      await updateRequest({ id: request._id, auth });
+    } else {
+      updateOffline(request._id, { auth });
+    }
   };
 
   const handleHeadersChange = async (headers: any) => {
+    // onUpdateRequest({ ...request, headers });
+
+    // await updateRequest({ id: request._id, headers });
     onUpdateRequest({ ...request, headers });
 
-    await updateRequest({ id: request._id, headers });
+    if (isOnline) {
+      await updateRequest({ id: request._id, headers });
+    } else {
+      updateOffline(request._id, { headers });
+    }
   };
   const handleNameChange = async (name: string) => {
     // Optimistically update local state
+    // onUpdateRequest({ ...request, name });
+
+    // // Then update backend
+    // await updateRequest({ id: request._id, name });
     onUpdateRequest({ ...request, name });
 
-    // Then update backend
-    await updateRequest({ id: request._id, name });
+    if (isOnline) {
+      await updateRequest({ id: request._id, name });
+    } else {
+      updateOffline(request._id, { name });
+    }
   };
 
   const handleBodyChange = (body: string) => {
