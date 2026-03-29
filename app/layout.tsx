@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Rocek Api",
+  title: "Zap",
   description: "Api client",
 };
 

@@ -39,7 +39,7 @@ const Header: React.FC = () => {
             <Zap className="text-white" size={18} />
           </div>
           <div className="flex gap-2">
-            <h1 className="text-xl font-bold text-gray-900">Rocket</h1>
+            <h1 className="text-xl font-bold text-gray-900">ZAP</h1>
             {isOnline ? (
               <Status status="online">
                 <StatusIndicator />
