@@ -11,7 +11,7 @@ import { useAppStatusStore } from "@/store/useStore";
 const convex = new ConvexReactClient(process.env.NEXT_PUBLIC_CONVEX_URL!);
 
 export default function Providers({ children }: { children: React.ReactNode }) {
-  const setInternet = useAppStatusStore((s: any) => s.setInternet);
+  const setInternet = useAppStatusStore((s) => s.setInternet);
 
   useEffect(() => {
     const updateStatus = () => {

@@ -16,7 +16,6 @@ import { useLocalState } from "@/hooks/useLocalState";
 import FolderPanel from "@/components/FolderPanel";
 import { Request } from "@/types";
 import LoadingSkeleton from "@/components/LoadingSkeleton";
-import { useUser } from "@clerk/nextjs";
 import { useOfflineStore } from "@/store/OfflineStore";
 import { useAppStatusStore } from "@/store/useStore";
 
@@ -42,7 +41,7 @@ export default function Home() {
 
   const [activeTab, setActiveTab] = useLocalState<string>("activeTab", "");
 
-  const [activeSize, setActiveSize] = useLocalState<any>("pageSize", []);
+  const [activeSize, setActiveSize] = useLocalState<number[]>("pageSize", []);
 
   const convexRequests = useQuery(api.collections.getLatestRequests) || [];
 
@@ -50,7 +49,7 @@ export default function Home() {
   const localRequests = useOfflineStore((s) => s.requests);
   const isOnline = useAppStatusStore((s) => s.isOnline);
 
-  const offlineRequests = useOfflineStore((s) => s.requests);
+  const offlineRequests = useOfflineStore((s) => s.requests) as any[];
   const clearOffline = useOfflineStore((s) => s.clearRequests);
   const createRequestOnline = useMutation(api.collections.createRequest);
 
@@ -84,7 +83,7 @@ export default function Home() {
     try {
       const fetchOptions: RequestInit = {
         method: request.method,
-        headers: { ...request.headers }, // copy to avoid mutating original
+        headers: { ...request.headers },
       };
 
       // Add body if not GET

@@ -2,16 +2,7 @@ import React from "react";
 import { Button } from "@/components/ui/button";
 import { useUser } from "@clerk/nextjs";
 
-import {
-  Plus,
-  Folder,
-  Clock,
-  Star,
-  Trash2,
-  Globe,
-  Send,
-  Lock,
-} from "lucide-react";
+import { Plus, Folder, Clock, Star, Trash2, Globe, Send } from "lucide-react";
 import CollectionsTree from "./CollectionsTree";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useMutation } from "convex/react";
@@ -42,7 +33,7 @@ interface SidebarProps {
   activeRequest: Request | null;
   activeTab: any;
   setActiveTab?: (tab: string) => void;
-  onSelectRequest: (request: Request) => void;
+  onSelectRequest: any;
 }
 
 const Sidebar: React.FC<SidebarProps> = ({
@@ -52,7 +43,6 @@ const Sidebar: React.FC<SidebarProps> = ({
   setActiveTab,
   onSelectRequest,
 }) => {
-  const { isSignedIn } = useUser();
   const [open, setOpen] = React.useState(false);
   const createFolder = useMutation(api.collections.createFolder);
   const createRequest = useMutation(api.collections.createRequest);

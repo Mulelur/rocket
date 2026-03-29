@@ -16,10 +16,7 @@ export const Status = ({ className, status, ...props }: StatusProps) => (
 
 export type StatusIndicatorProps = HTMLAttributes<HTMLSpanElement>;
 
-export const StatusIndicator = ({
-  className,
-  ...props
-}: StatusIndicatorProps) => (
+export const StatusIndicator = ({ ...props }: StatusIndicatorProps) => (
   <span className="relative flex h-2 w-2" {...props}>
     <span
       className={cn(
@@ -27,7 +24,7 @@ export const StatusIndicator = ({
         "group-[.online]:bg-emerald-500",
         "group-[.offline]:bg-red-500",
         "group-[.maintenance]:bg-blue-500",
-        "group-[.degraded]:bg-amber-500"
+        "group-[.degraded]:bg-amber-500",
       )}
     />
     <span
@@ -36,7 +33,7 @@ export const StatusIndicator = ({
         "group-[.online]:bg-emerald-500",
         "group-[.offline]:bg-red-500",
         "group-[.maintenance]:bg-blue-500",
-        "group-[.degraded]:bg-amber-500"
+        "group-[.degraded]:bg-amber-500",
       )}
     />
   </span>

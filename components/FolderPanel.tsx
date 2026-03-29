@@ -1,5 +1,5 @@
 import React from "react";
-import { Folder, Plus, Settings, Trash2 } from "lucide-react";
+import { Folder, Plus, Trash2 } from "lucide-react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import type { Editor, JSONContent } from "@/components/kibo-ui/editor";
@@ -36,7 +36,7 @@ import { api } from "@/convex/_generated/api";
 
 interface FolderPanelProps {
   folder: any;
-  onUpdateRequest: (request: Request) => void;
+  onUpdateRequest: any;
 }
 
 const FolderPanel: React.FC<FolderPanelProps> = ({

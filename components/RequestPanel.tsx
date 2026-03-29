@@ -71,9 +71,6 @@ const RequestPanel: React.FC<RequestPanelProps> = ({
   };
 
   const handleUrlChange = async (url: string) => {
-    // onUpdateRequest({ ...request, url });
-
-    // await updateRequest({ id: request._id, url });
     onUpdateRequest({ ...request, url });
 
     if (isOnline) {
@@ -84,9 +81,6 @@ const RequestPanel: React.FC<RequestPanelProps> = ({
   };
 
   const handleAuthChange = async (auth: any) => {
-    // onUpdateRequest({ ...request, auth });
-
-    // await updateRequest({ id: request._id, auth });
     onUpdateRequest({ ...request, auth });
 
     if (isOnline) {
@@ -97,9 +91,6 @@ const RequestPanel: React.FC<RequestPanelProps> = ({
   };
 
   const handleHeadersChange = async (headers: any) => {
-    // onUpdateRequest({ ...request, headers });
-
-    // await updateRequest({ id: request._id, headers });
     onUpdateRequest({ ...request, headers });
 
     if (isOnline) {
@@ -110,10 +101,6 @@ const RequestPanel: React.FC<RequestPanelProps> = ({
   };
   const handleNameChange = async (name: string) => {
     // Optimistically update local state
-    // onUpdateRequest({ ...request, name });
-
-    // // Then update backend
-    // await updateRequest({ id: request._id, name });
     onUpdateRequest({ ...request, name });
 
     if (isOnline) {

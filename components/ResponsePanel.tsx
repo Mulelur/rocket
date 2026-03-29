@@ -60,12 +60,6 @@ const ResponsePanel: React.FC<ResponsePanelProps> = ({
     URL.revokeObjectURL(url);
   };
 
-  const options = {
-    minimap: {
-      enabled: false,
-    },
-  };
-
   if (isLoading) {
     return (
       <div className="w-full h-full flex items-center justify-center">

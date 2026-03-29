@@ -13,7 +13,7 @@ export async function getOrCreateUser(ctx: any) {
 
   const existing = await ctx.db
     .query("users")
-    .withIndex("by_clerkId", (q) => q.eq("clerkId", clerkId))
+    .withIndex("by_clerkId", (q: any) => q.eq("clerkId", clerkId))
     .unique();
 
   if (existing) return existing._id;
@@ -83,7 +83,7 @@ export const getNodes = query({
 
     return await ctx.db
       .query("nodes")
-      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .withIndex("by_user", (q: any) => q.eq("userId", userId))
       .collect();
   },
 });

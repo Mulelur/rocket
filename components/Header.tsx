@@ -1,5 +1,5 @@
 import React from "react";
-import { Zap, Settings, User, HelpCircle, LogIn } from "lucide-react";
+import { Zap, HelpCircle } from "lucide-react";
 import { Button } from "./ui/button";
 import { SignInButton, UserButton, useUser } from "@clerk/nextjs";
 import {
