@@ -1,26 +1,22 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import type { Request } from "@/types";
 
-interface Request {
-  id: string;
-  name: string;
-  method: string;
-  url: string;
-  type: string;
-  headers: any;
-  body: any;
-  timestamp: number;
-}
+export type LocalRequest = Request & { type: "request"; timestamp: number };
 
 interface OfflineStore {
-  requests: Request[];
+  requests: LocalRequest[];
 
-  addRequest: (req: Request) => void;
+  addRequest: (req: LocalRequest) => void;
   removeRequest: (id: string) => void;
-  updateRequest: (id: string, updates: any) => void;
+  updateRequest: (id: string, updates: Partial<Request>) => void;
   clearRequests: () => void;
 }
 
+/**
+ * Requests created while signed out or offline. They live in localStorage and
+ * are pushed to Convex once the user is signed in and online.
+ */
 export const useOfflineStore = create<OfflineStore>()(
   persist(
     (set) => ({
@@ -33,13 +29,15 @@ export const useOfflineStore = create<OfflineStore>()(
 
       removeRequest: (id) =>
         set((state) => ({
-          requests: state.requests.filter((r) => r.id !== id),
+          requests: state.requests.filter((r) => r._id !== id),
         })),
 
-      updateRequest: (id: string, updates: any) =>
-        set((state: any) => ({
-          requests: state.requests.map((r: any) =>
-            r._id === id ? { ...r, ...updates } : r,
+      updateRequest: (id, updates) =>
+        set((state) => ({
+          requests: state.requests.map((r) =>
+            r._id === id
+              ? { ...r, ...updates, _id: r._id, type: "request" }
+              : r,
           ),
         })),
 
@@ -47,6 +45,17 @@ export const useOfflineStore = create<OfflineStore>()(
     }),
     {
       name: "offline-requests", // localStorage key
+      version: 1,
+      // v0 stored requests under `id` instead of `_id`.
+      migrate: (persisted) => {
+        const state = persisted as { requests?: Record<string, unknown>[] };
+        return {
+          requests: (state?.requests ?? []).map((r) => ({
+            ...r,
+            _id: (r._id as string) ?? `local-${r.id as string}`,
+          })),
+        } as unknown as OfflineStore;
+      },
     },
   ),
 );

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -34,41 +34,45 @@ const COMMON_HEADERS = [
   "X-API-Key",
 ];
 
-const HeadersEditor: React.FC<HeadersEditorProps> = ({ headers, onChange }) => {
-  const [rows, setRows] = useState<Header[]>(() => {
-    const initialRows = Object.entries(headers).map(([key, value]) => ({
-      key,
-      value,
-      enabled: true,
-    }));
+function toRows(headers: Record<string, string>): Header[] {
+  const rows = Object.entries(headers).map(([key, value]) => ({
+    key,
+    value,
+    enabled: true,
+  }));
+  return rows.length ? rows : [{ key: "", value: "", enabled: true }];
+}
 
-    return initialRows.length
-      ? initialRows
-      : [{ key: "", value: "", enabled: true }];
+/** Only enabled rows with a name are sent. */
+function toHeaders(rows: Header[]): Record<string, string> {
+  const headers: Record<string, string> = {};
+  rows.forEach((row) => {
+    if (row.enabled && row.key.trim()) {
+      headers[row.key.trim()] = row.value;
+    }
   });
+  return headers;
+}
 
-  React.useEffect(() => {
-    setRows(
-      Object.entries(headers).map(([key, value]) => ({
-        key,
-        value,
-        enabled: true,
-      })),
-    );
-  }, [JSON.stringify(headers)]);
+const HeadersEditor: React.FC<HeadersEditorProps> = ({ headers, onChange }) => {
+  const [rows, setRows] = useState<Header[]>(() => toRows(headers));
 
-  /** initialize rows from props *
+  // Rows hold UI-only state (empty or disabled rows) that the headers object
+  // can't represent, so only re-sync when headers change from outside, not
+  // when they are the echo of our own onChange.
+  const lastEmitted = useRef(JSON.stringify(headers));
+  const serialized = JSON.stringify(headers);
+  useEffect(() => {
+    if (serialized !== lastEmitted.current) {
+      lastEmitted.current = serialized;
+      setRows(toRows(JSON.parse(serialized)));
+    }
+  }, [serialized]);
 
   /** push enabled rows back to parent */
   const emitChange = (newRows: Header[]) => {
-    const newHeaders: Record<string, string> = {};
-
-    newRows.forEach((row) => {
-      if (row.key) {
-        newHeaders[row.key] = row.value;
-      }
-    });
-
+    const newHeaders = toHeaders(newRows);
+    lastEmitted.current = JSON.stringify(newHeaders);
     onChange(newHeaders);
   };
 
@@ -145,8 +149,10 @@ const HeadersEditor: React.FC<HeadersEditorProps> = ({ headers, onChange }) => {
 
             {/* Delete */}
             <button
+              type="button"
               onClick={() => removeRow(index)}
               className="text-muted-foreground hover:text-red-500"
+              aria-label="Remove header"
             >
               <Trash2 size={16} />
             </button>

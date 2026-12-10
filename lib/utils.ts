@@ -5,7 +5,7 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export const getMethodColor = (method: string) => {
+export const getMethodColor = (method = "") => {
   switch (method.toLowerCase()) {
     case "get":
       return "text-green-600 bg-green-100";
@@ -22,8 +22,31 @@ export const getMethodColor = (method: string) => {
   }
 };
 
-export function getGuestId() {
-  const guestId = crypto.randomUUID();
+/** Requests created while signed out/offline use `local-` ids. */
+export const LOCAL_ID_PREFIX = "local-";
 
-  return guestId;
+export function isLocalId(id: string | undefined | null) {
+  return typeof id === "string" && id.startsWith(LOCAL_ID_PREFIX);
+}
+
+export function createLocalId() {
+  return `${LOCAL_ID_PREFIX}${crypto.randomUUID()}`;
+}
+
+/** Adds a scheme to URLs typed without one (http for localhost, https otherwise). */
+export function normalizeUrl(url: string) {
+  const trimmed = url.trim();
+  if (/^[a-z][a-z\d+\-.]*:\/\//i.test(trimmed)) return trimmed;
+  const isLocal = /^(localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)(:|\/|$)/i.test(
+    trimmed,
+  );
+  return `${isLocal ? "http" : "https"}://${trimmed}`;
+}
+
+/** UTF-8 safe base64 encoding (btoa alone throws on non-Latin1 characters). */
+export function toBase64(value: string) {
+  const bytes = new TextEncoder().encode(value);
+  let binary = "";
+  bytes.forEach((b) => (binary += String.fromCharCode(b)));
+  return btoa(binary);
 }

@@ -1,88 +1,122 @@
 import React from "react";
-import { Zap, HelpCircle } from "lucide-react";
+import { Rocket, HelpCircle, Menu } from "lucide-react";
 import { Button } from "./ui/button";
-import { SignInButton, UserButton, useUser } from "@clerk/nextjs";
+import { SignInButton, UserButton, useAuth } from "@clerk/nextjs";
 import {
   Status,
   StatusIndicator,
   StatusLabel,
 } from "@/components/kibo-ui/status";
-import { useMutation } from "convex/react";
+import { useConvexAuth, useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { useAppStatusStore } from "@/store/useStore";
 
-const Header: React.FC = () => {
-  const { isSignedIn } = useUser();
+const REPO_URL = "https://github.com/mulelur/rocket#readme";
+
+interface HeaderProps {
+  onToggleSidebar?: () => void;
+}
+
+const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
+  // Use Convex's auth state (not just Clerk's) so we only talk to Convex once
+  // it has actually accepted the Clerk token.
+  const { isAuthenticated, isLoading } = useConvexAuth();
+  const { isLoaded: clerkLoaded, isSignedIn: clerkSignedIn } = useAuth();
+  // Signed in to Clerk but Convex rejected the token: usually a missing
+  // "convex" JWT template or a wrong CLERK_JWT_ISSUER_DOMAIN.
+  const authMisconfigured = clerkSignedIn && !isLoading && !isAuthenticated;
 
   const createUserMutation = useMutation(api.users.createUserIfNotExists);
-
   const setSignedIn = useAppStatusStore((s) => s.setSignedIn);
+  const isOnline = useAppStatusStore((s) => s.isOnline);
+  const hasInternet = useAppStatusStore((s) => s.hasInternet);
 
   React.useEffect(() => {
-    if (isSignedIn) {
-      setSignedIn(true);
+    setSignedIn(isAuthenticated);
+    if (isAuthenticated) {
       createUserMutation().catch((err) =>
         console.error("Failed to create/get Convex user:", err),
       );
-    } else {
-      setSignedIn(false);
     }
-  }, [isSignedIn, createUserMutation]);
-
-  const isOnline = useAppStatusStore((s) => s.isOnline);
+  }, [isAuthenticated, createUserMutation, setSignedIn]);
 
   return (
-    <div className="bg-white border-b border-gray-200 px-6 py-1">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center space-x-3">
+    <header className="bg-white border-b border-gray-200 px-3 sm:px-6 py-1">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 sm:gap-3">
+          {onToggleSidebar && (
+            <button
+              type="button"
+              onClick={onToggleSidebar}
+              className="md:hidden p-2 -ml-1 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg"
+              aria-label="Toggle sidebar"
+            >
+              <Menu size={20} />
+            </button>
+          )}
           <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center">
-            <Zap className="text-white" size={18} />
+            <Rocket className="text-white" size={18} />
           </div>
-          <div className="flex gap-2">
-            <h1 className="text-xl font-bold text-gray-900">ZAP</h1>
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl font-bold text-gray-900">Rocket</h1>
             {isOnline ? (
-              <Status status="online">
+              <Status
+                status="online"
+                title="Signed in - requests sync to the cloud"
+              >
                 <StatusIndicator />
-                <StatusLabel />
+                <StatusLabel>Synced</StatusLabel>
+              </Status>
+            ) : !hasInternet ? (
+              <Status status="offline" title="No internet connection">
+                <StatusIndicator />
+                <StatusLabel>Offline</StatusLabel>
+              </Status>
+            ) : authMisconfigured ? (
+              <Status
+                status="degraded"
+                title="Signed in, but the Convex backend rejected the session. Check the Clerk JWT template and CLERK_JWT_ISSUER_DOMAIN."
+              >
+                <StatusIndicator />
+                <StatusLabel>Not synced</StatusLabel>
               </Status>
             ) : (
-              <Status status="offline">
+              <Status
+                status="degraded"
+                title="Signed out - requests are saved in this browser only"
+                className="hidden sm:flex"
+              >
                 <StatusIndicator />
-                <StatusLabel />
+                <StatusLabel>Local only</StatusLabel>
               </Status>
             )}
           </div>
         </div>
 
-        <div className="flex items-center space-x-4">
-          <button className="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors">
+        <div className="flex items-center gap-2 sm:gap-4">
+          <a
+            href={REPO_URL}
+            target="_blank"
+            rel="noreferrer"
+            title="Help & source code"
+            className="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
+          >
             <HelpCircle size={20} />
-          </button>
-          {/* <button className="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors">
-            <Settings size={20} />
-          </button>
-          <button className="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors">
-           
-          </button> */}
-          {!isSignedIn ? (
+          </a>
+          {!clerkLoaded ? (
+            <div className="w-8 h-8 rounded-full bg-gray-100 animate-pulse" />
+          ) : !clerkSignedIn ? (
             <SignInButton mode="modal">
               <Button className="bg-blue-600 text-white hover:bg-blue-700">
-                Login
+                Sign in
               </Button>
             </SignInButton>
           ) : (
             <UserButton />
           )}
-          {/* <Button className="flex items-center justify-center space-x-1 bg-blue-600 text-white px-2 rounded-lg hover:bg-blue-700 transition-colors">
-            <LogIn />
-            <span>Login</span>
-          </Button>
-          <Button className="flex items-center rounded-full bg-green-600 border-white justify-center space-x-1 text-white px-2 hover:bg-green-700 transition-colors">
-            <User size={20} />
-          </Button> */}
         </div>
       </div>
-    </div>
+    </header>
   );
 };
 
