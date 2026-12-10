@@ -123,3 +123,11 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* Hide scrollbars on horizontally scrolling tab bars */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}

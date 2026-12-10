@@ -1,5 +1,13 @@
 import React, { useState } from "react";
-import { Check, Copy, Download, Eye, Code, Clock, Database } from "lucide-react";
+import {
+  Check,
+  Copy,
+  Download,
+  Eye,
+  Code,
+  Clock,
+  Database,
+} from "lucide-react";
 import Editor from "@monaco-editor/react";
 import type { ApiResponse } from "@/types";
 
@@ -67,8 +75,8 @@ const ResponsePanel: React.FC<ResponsePanelProps> = ({
             No response yet
           </h3>
           <p className="text-gray-500">
-            Hit <span className="font-medium">Send</span> (or press Enter in
-            the URL bar) to see the response here
+            Hit <span className="font-medium">Send</span> (or press Enter in the
+            URL bar) to see the response here
           </p>
         </div>
       </div>

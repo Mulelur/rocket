@@ -63,8 +63,8 @@ const RequestPanel: React.FC<RequestPanelProps> = ({
       updateOffline(request._id, changes);
       return;
     }
-    updateRequest({ id: request._id as Id<"nodes">, ...changes }).catch(
-      (err) => console.error("Failed to save request:", err),
+    updateRequest({ id: request._id as Id<"nodes">, ...changes }).catch((err) =>
+      console.error("Failed to save request:", err),
     );
   };
 

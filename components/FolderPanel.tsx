@@ -128,7 +128,10 @@ const FolderPanel: React.FC<FolderPanelProps> = ({
     pendingDescription.current = JSON.stringify(editor.getJSON());
     setSaveState("saving");
     if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => void flushDescription(), SAVE_DELAY_MS);
+    saveTimer.current = setTimeout(
+      () => void flushDescription(),
+      SAVE_DELAY_MS,
+    );
   };
 
   const handleNameChange = async (name: string) => {
@@ -185,7 +188,11 @@ const FolderPanel: React.FC<FolderPanelProps> = ({
 
         <div className="ml-auto flex items-center gap-2">
           <span className="hidden sm:inline text-xs text-gray-400 whitespace-nowrap">
-            {saveState === "saving" ? "Saving..." : saveState === "saved" ? "Saved" : ""}
+            {saveState === "saving"
+              ? "Saving..."
+              : saveState === "saved"
+                ? "Saved"
+                : ""}
           </span>
           <Button
             variant="destructive"

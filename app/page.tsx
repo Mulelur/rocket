@@ -1,6 +1,12 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 
 import Sidebar from "@/components/Sidebar";
@@ -9,6 +15,7 @@ import ResponsePanel from "@/components/ResponsePanel";
 import Header from "@/components/Header";
 import FolderPanel from "@/components/FolderPanel";
 import WelcomePanel from "@/components/WelcomePanel";
+import LoadingSkeleton from "@/components/LoadingSkeleton";
 import {
   ResizableHandle,
   ResizablePanel,
@@ -99,10 +106,8 @@ export default function Home() {
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  const [activeRequest, setActiveRequest] = useLocalState<Request | null>(
-    "activeRequest",
-    null,
-  );
+  const [activeRequest, setActiveRequest, selectionHydrated] =
+    useLocalState<Request | null>("activeRequest", null);
   const [activeTab, setActiveTab] = useLocalState<string>(
     "activeTab",
     "requests",
@@ -242,7 +247,9 @@ export default function Home() {
         </div>
 
         <main className="flex-1 min-w-0 flex flex-col">
-          {activeRequest?.type === "request" ? (
+          {!selectionHydrated ? (
+            <LoadingSkeleton />
+          ) : activeRequest?.type === "request" ? (
             <ResizablePanelGroup
               direction="vertical"
               autoSaveId="rocket-request-response"

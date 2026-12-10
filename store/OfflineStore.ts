@@ -35,7 +35,9 @@ export const useOfflineStore = create<OfflineStore>()(
       updateRequest: (id, updates) =>
         set((state) => ({
           requests: state.requests.map((r) =>
-            r._id === id ? { ...r, ...updates, _id: r._id, type: "request" } : r,
+            r._id === id
+              ? { ...r, ...updates, _id: r._id, type: "request" }
+              : r,
           ),
         })),
 

@@ -19,7 +19,9 @@ export default function SetupRequired({ missing }: { missing: string[] }) {
           <div className="w-9 h-9 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center">
             <Rocket className="text-white" size={18} />
           </div>
-          <h1 className="text-xl font-bold text-gray-900">Rocket needs setup</h1>
+          <h1 className="text-xl font-bold text-gray-900">
+            Rocket needs setup
+          </h1>
         </div>
         <p className="text-sm text-gray-600 mb-4">
           The following environment variables are not set, so Rocket can&apos;t
@@ -28,7 +30,9 @@ export default function SetupRequired({ missing }: { missing: string[] }) {
         <ul className="space-y-3 mb-4">
           {missing.map((name) => (
             <li key={name} className="rounded-lg border bg-gray-50 p-3">
-              <code className="text-sm font-semibold text-gray-900">{name}</code>
+              <code className="text-sm font-semibold text-gray-900">
+                {name}
+              </code>
               <p className="text-xs text-gray-500 mt-1">{ENV_HELP[name]}</p>
             </li>
           ))}

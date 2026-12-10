@@ -167,7 +167,11 @@ export default function CollectionsTree({
                   }}
                   className="ml-auto opacity-100 md:opacity-0 md:group-hover:opacity-100 p-1 text-gray-400 hover:text-red-500 transition-all"
                   aria-label={`Delete ${node.name}`}
-                  title={isFolder ? "Delete folder and its contents" : "Delete request"}
+                  title={
+                    isFolder
+                      ? "Delete folder and its contents"
+                      : "Delete request"
+                  }
                 >
                   <Trash2 size={14} />
                 </button>

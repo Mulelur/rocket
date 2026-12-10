@@ -60,7 +60,10 @@ const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
           <div className="flex items-center gap-2">
             <h1 className="text-xl font-bold text-gray-900">Rocket</h1>
             {isOnline ? (
-              <Status status="online" title="Signed in - requests sync to the cloud">
+              <Status
+                status="online"
+                title="Signed in - requests sync to the cloud"
+              >
                 <StatusIndicator />
                 <StatusLabel>Synced</StatusLabel>
               </Status>
