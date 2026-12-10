@@ -13,26 +13,26 @@ import {
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import type { RequestAuth } from "@/types";
 
-interface AuthState {
-  type: string;
-  token?: string;
-  username?: string;
-  password?: string;
-  clientId?: string;
-  clientSecret?: string;
-  tokenUrl?: string;
-}
+type AuthState = RequestAuth;
 
 interface AuthEditorProps {
   value: AuthState;
   onChange: (auth: AuthState) => void;
 }
 
+const AUTH_TYPES = {
+  none: "No Auth",
+  bearer: "Bearer Token",
+  basic: "Basic Auth",
+  oauth2: "OAuth 2.0",
+};
+
 const AuthEditor: React.FC<AuthEditorProps> = ({ value, onChange }) => {
   const [showSecret, setShowSecret] = useState(false);
 
-  const update = (field: string, val: string) => {
+  const update = (field: keyof AuthState, val: string) => {
     onChange({
       ...value,
       [field]: val,
@@ -51,8 +51,12 @@ const AuthEditor: React.FC<AuthEditorProps> = ({ value, onChange }) => {
       <div className="space-y-2">
         <Label>Authorization Type</Label>
 
-        <Select value={value.type} onValueChange={(v) => update("type", v)}>
-          <SelectTrigger className="w-4">
+        <Select
+          items={AUTH_TYPES}
+          value={value.type}
+          onValueChange={(v) => v && update("type", v)}
+        >
+          <SelectTrigger className="w-48">
             <SelectValue />
           </SelectTrigger>
 
@@ -148,6 +152,7 @@ const AuthEditor: React.FC<AuthEditorProps> = ({ value, onChange }) => {
               />
 
               <button
+                type="button"
                 onClick={() => setShowSecret(!showSecret)}
                 className="absolute right-3 top-2.5 text-muted-foreground"
               >
@@ -168,9 +173,17 @@ const AuthEditor: React.FC<AuthEditorProps> = ({ value, onChange }) => {
       )}
 
       {/* INFO CARD */}
-      {value.type !== "none" && (
+      {(value.type === "bearer" || value.type === "basic") && (
         <div className="rounded-lg border bg-muted/30 p-4 text-sm text-muted-foreground">
-          Authentication will automatically be added to the request headers.
+          An <code>Authorization</code> header will be added to the request
+          automatically.
+        </div>
+      )}
+      {value.type === "oauth2" && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          Fetching OAuth 2.0 tokens isn&apos;t supported yet, so no header is
+          added. Get an access token from your provider and use{" "}
+          <strong>Bearer Token</strong> instead.
         </div>
       )}
     </div>

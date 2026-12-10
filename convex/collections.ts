@@ -1,24 +1,79 @@
-// import { getOrCreateUser } from "@/helper/convex";
 import { mutation, query } from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
 import { v } from "convex/values";
 
-export async function getOrCreateUser(ctx: any) {
-  // ctx must come from a mutation or query!
-  const identity = await ctx.auth.getUserIdentity();
+const authValidator = v.object({
+  type: v.union(
+    v.literal("none"),
+    v.literal("basic"),
+    v.literal("bearer"),
+    v.literal("oauth2"),
+  ),
+  token: v.optional(v.string()),
+  username: v.optional(v.string()),
+  password: v.optional(v.string()),
+  clientId: v.optional(v.string()),
+  clientSecret: v.optional(v.string()),
+  tokenUrl: v.optional(v.string()),
+});
 
-  // if (!identity) throw new Error("Not authenticated");
+/** Returns the signed-in user's id, or null if signed out / not yet stored. */
+async function getUserId(ctx: QueryCtx): Promise<Id<"users"> | null> {
+  const identity = await ctx.auth.getUserIdentity();
   if (!identity) return null;
 
-  const clerkId = identity.subject;
+  const user = await ctx.db
+    .query("users")
+    .withIndex("by_clerkId", (q) => q.eq("clerkId", identity.subject))
+    .unique();
+
+  return user?._id ?? null;
+}
+
+/** Returns the signed-in user's id, creating the user row if needed. */
+async function requireUserId(ctx: MutationCtx): Promise<Id<"users">> {
+  const identity = await ctx.auth.getUserIdentity();
+  if (!identity) throw new Error("Not authenticated");
 
   const existing = await ctx.db
     .query("users")
-    .withIndex("by_clerkId", (q: any) => q.eq("clerkId", clerkId))
+    .withIndex("by_clerkId", (q) => q.eq("clerkId", identity.subject))
     .unique();
-
   if (existing) return existing._id;
 
-  return null;
+  return await ctx.db.insert("users", {
+    clerkId: identity.subject,
+    email: identity.email,
+    name: identity.name,
+    imageUrl: identity.pictureUrl,
+    createdAt: Date.now(),
+  });
+}
+
+/** Loads a node and checks that it belongs to the given user. */
+async function getOwnedNode(
+  ctx: QueryCtx,
+  userId: Id<"users">,
+  id: Id<"nodes">,
+) {
+  const node = await ctx.db.get(id);
+  if (!node || node.userId !== userId) {
+    throw new Error("Not found");
+  }
+  return node;
+}
+
+async function assertValidParent(
+  ctx: QueryCtx,
+  userId: Id<"users">,
+  parentId: Id<"nodes"> | undefined,
+) {
+  if (!parentId) return;
+  const parent = await getOwnedNode(ctx, userId, parentId);
+  if (parent.type !== "folder") {
+    throw new Error("Parent must be a folder");
+  }
 }
 
 /**
@@ -30,23 +85,24 @@ export const createFolder = mutation({
     parentId: v.optional(v.id("nodes")),
   },
   handler: async (ctx, args) => {
-    const userId = await getOrCreateUser(ctx);
+    const userId = await requireUserId(ctx);
+    await assertValidParent(ctx, userId, args.parentId);
 
     return await ctx.db.insert("nodes", {
       userId,
       name: args.name,
       type: "folder",
       parentId: args.parentId,
+      timestamp: Date.now(),
     });
   },
 });
 
 /**
- * CREATE OR UPDATE REQUEST
+ * CREATE REQUEST
  */
 export const createRequest = mutation({
   args: {
-    id: v.optional(v.id("nodes")),
     name: v.string(),
     method: v.string(),
     parentId: v.optional(v.id("nodes")),
@@ -54,12 +110,13 @@ export const createRequest = mutation({
     headers: v.any(),
     body: v.any(),
     timestamp: v.number(),
+    auth: v.optional(authValidator),
   },
 
   handler: async (ctx, args) => {
-    const userId = await getOrCreateUser(ctx);
+    const userId = await requireUserId(ctx);
+    await assertValidParent(ctx, userId, args.parentId);
 
-    // CREATE
     return await ctx.db.insert("nodes", {
       userId,
       name: args.name,
@@ -70,20 +127,22 @@ export const createRequest = mutation({
       headers: args.headers,
       body: args.body,
       timestamp: args.timestamp,
+      auth: args.auth,
     });
   },
 });
 
 /**
- * GET USER NODES
+ * GET USER NODES (folders + requests)
  */
 export const getNodes = query({
   handler: async (ctx) => {
-    const userId = await getOrCreateUser(ctx);
+    const userId = await getUserId(ctx);
+    if (!userId) return [];
 
     return await ctx.db
       .query("nodes")
-      .withIndex("by_user", (q: any) => q.eq("userId", userId))
+      .withIndex("by_user", (q) => q.eq("userId", userId))
       .collect();
   },
 });
@@ -102,48 +161,29 @@ export const updateNode = mutation({
     parentId: v.optional(v.id("nodes")),
     timestamp: v.optional(v.number()),
     description: v.optional(v.string()),
-    auth: v.optional(
-      v.object({
-        type: v.union(
-          v.literal("none"),
-          v.literal("basic"),
-          v.literal("bearer"),
-          v.literal("oauth2"),
-        ),
-        token: v.optional(v.string()),
-        username: v.optional(v.string()),
-        password: v.optional(v.string()),
-        clientId: v.optional(v.string()),
-        clientSecret: v.optional(v.string()),
-        tokenUrl: v.optional(v.string()),
-      }),
-    ),
-    type: v.optional(v.string()),
+    auth: v.optional(authValidator),
   },
 
-  handler: async (ctx, args) => {
-    const userId = await getOrCreateUser(ctx);
+  handler: async (ctx, { id, ...fields }) => {
+    const userId = await requireUserId(ctx);
+    await getOwnedNode(ctx, userId, id);
 
-    const node = await ctx.db.get(args.id);
-
-    if (!node || node.userId !== userId) {
-      throw new Error("Unauthorized");
-    }
-
-    const updateData: Record<string, any> = {};
-
-    for (const key in args) {
-      if (key !== "id" && args[key as keyof typeof args] !== undefined) {
-        updateData[key] = args[key as keyof typeof args];
+    if (fields.parentId !== undefined) {
+      if (fields.parentId === id) {
+        throw new Error("A node cannot be its own parent");
       }
+      await assertValidParent(ctx, userId, fields.parentId);
     }
 
-    if (Object.keys(updateData).length === 0) {
-      return args.id;
-    }
+    // Only patch fields that were provided (undefined would delete them).
+    const patch = Object.fromEntries(
+      Object.entries(fields).filter(([, value]) => value !== undefined),
+    ) as typeof fields;
 
-    await ctx.db.patch(args.id, updateData);
-    return args.id;
+    if (Object.keys(patch).length > 0) {
+      await ctx.db.patch(id, patch);
+    }
+    return id;
   },
 });
 
@@ -152,7 +192,8 @@ export const updateNode = mutation({
  */
 export const getLatestRequests = query({
   handler: async (ctx) => {
-    const userId = await getOrCreateUser(ctx);
+    const userId = await getUserId(ctx);
+    if (!userId) return [];
 
     return await ctx.db
       .query("nodes")
@@ -163,8 +204,21 @@ export const getLatestRequests = query({
   },
 });
 
+async function deleteSubtree(ctx: MutationCtx, id: Id<"nodes">) {
+  const children = await ctx.db
+    .query("nodes")
+    .withIndex("by_parent", (q) => q.eq("parentId", id))
+    .collect();
+
+  for (const child of children) {
+    await deleteSubtree(ctx, child._id);
+  }
+
+  await ctx.db.delete(id);
+}
+
 /**
- * DELETE NODE
+ * DELETE NODE (folders are deleted together with everything inside them)
  */
 export const deleteNode = mutation({
   args: {
@@ -172,15 +226,10 @@ export const deleteNode = mutation({
   },
 
   handler: async (ctx, args) => {
-    const userId = await getOrCreateUser(ctx);
+    const userId = await requireUserId(ctx);
+    await getOwnedNode(ctx, userId, args.id);
 
-    const node = await ctx.db.get(args.id);
-
-    if (!node || node.userId !== userId) {
-      throw new Error("Unauthorized");
-    }
-
-    await ctx.db.delete(args.id);
+    await deleteSubtree(ctx, args.id);
 
     return { success: true };
   },
